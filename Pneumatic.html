@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pnömatik Şema Çizici</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--ink:#172333;--line:#cbd5e1;--blue:#2563eb;--muted:#64748b}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#10243b;color:white;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header small{color:#cbd5e1}
+.toolbar{display:flex;gap:7px;flex-wrap:wrap;padding:10px;background:#e7edf5;border-bottom:1px solid var(--line)}
+button,.filebtn{border:1px solid #cbd5e1;background:white;color:#172333;padding:8px 11px;border-radius:7px;cursor:pointer;font-weight:600;font-size:13px}
+button:hover,.filebtn:hover{background:#eff6ff;border-color:#93c5fd}button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 110px)}
+aside{padding:12px;background:var(--panel);border-right:1px solid var(--line)}
+aside h3{margin:5px 0 10px;font-size:15px}aside p{font-size:12px;color:var(--muted)}
+.palette{display:grid;grid-template-columns:1fr 1fr;gap:8px}.part{border:1px solid var(--line);border-radius:8px;padding:8px 5px;text-align:center;cursor:grab;background:#fbfdff}.part:active{cursor:grabbing}.part svg{width:100%;height:48px}.part span{font-size:11px;display:block}
+.workspace{position:relative;min-width:0;padding:10px}.canvas-wrap{height:calc(100vh - 160px);min-height:450px;background:white;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;box-shadow:0 2px 8px #0f172a0a}
+#canvas{display:block;width:1600px;height:1000px;background-color:#fff;background-image:linear-gradient(#e8edf3 1px,transparent 1px),linear-gradient(90deg,#e8edf3 1px,transparent 1px);background-size:25px 25px;touch-action:none}
+.note{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px;padding:8px 2px}
+.prop{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.prop label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}.prop input,.prop select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px}
+#empty{fill:#64748b;font-size:18px}
+.symbol{cursor:move}.symbol.selected .body{stroke:#2563eb;stroke-width:3}.symbol text{font-family:Arial,sans-serif;font-size:15px;fill:#172333;pointer-events:none}.wire{stroke:#111827;stroke-width:2.4;fill:none;cursor:pointer}.wire.selected{stroke:#2563eb;stroke-width:4}.port{fill:white;stroke:#111827;stroke-width:2}
+@media(max-width:700px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.palette{grid-template-columns:repeat(4,1fr)}.part{padding:5px 2px}.part span{font-size:10px}.canvas-wrap{height:65vh;min-height:380px}header h1{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div><h1>🔧 Pnömatik Şema Çizici</h1><small>Basit, tarayıcı tabanlı devre çizim aracı</small></div><div><small>Dosya tek HTML • İnternet gerekmez</small></div></header>
+<div class="toolbar">
+<button id="connect">↔ Bağlantı çiz</button><button id="select" class="primary">Seç / Taşı</button><button id="undo">Geri al</button><button id="del">Sil</button><button id="clear">Temizle</button>
+<button id="save">JSON kaydet</button><label class="filebtn">JSON aç<input id="load" type="file" accept=".json" hidden></label><button id="svg">SVG dışa aktar</button><button id="png">PNG indir</button>
+</div>
+<div class="app">
+<aside><h3>Eleman kütüphanesi</h3><p>Elemanı çalışma alanına sürükle veya tıklayarak ekle.</p>
+<div class="palette" id="palette"></div>
+<div class="prop"><h3>Seçili eleman</h3><div id="props"><p>Bir eleman seçerek adını ve etiketini düzenleyebilirsin.</p></div></div>
+<p><b>İpucu:</b> Bağlantı modunda bir elemanın portuna tıkla, ardından diğer portuna tıkla. Elemanları sürükleyerek yerlerini değiştir.</p>
+</aside>
+<div class="workspace"><div class="canvas-wrap" id="wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><text id="empty" x="40" y="55">Eleman eklemek için soldaki kütüphaneyi kullanın.</text></svg></div><div class="note"><span>Çizim alanı: 1600 × 1000 • Izgaraya hizalama</span><span id="status">Mod: Seç / Taşı</span></div></div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg', canvas=document.querySelector('#canvas'), palette=document.querySelector('#palette'), props=document.querySelector('#props');
+let parts=[],wires=[],selected=null,mode='select',wireStart=null,nextId=1,drag=null,history=[];
+const defs=[
+['valve52','5/2 yön kontrol valfi'],['valve32','3/2 yön kontrol valfi'],['cylinder','Çift etkili silindir'],['single','Tek etkili silindir'],['air','Hava hazırlama / kaynak'],['throttle','Tek yönlü akış kontrol'],['check','Çek valf'],['manometer','Manometre'],['silencer','Susturucu'],['coil','Bobin / kumanda']
+];
+function el(tag,attrs={}){let n=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));return n}
+function symbolMarkup(type){
+ let g=el('g'), add=(tag,a)=>g.appendChild(el(tag,a)),line=(x1,y1,x2,y2)=>add('line',{x1,y1,x2,y2,stroke:'#111827','stroke-width':2});
+ if(type==='valve52'||type==='valve32'){let n=type==='valve52'?2:1;add('rect',{x:0,y:-27,width:60,height:54,fill:'white',stroke:'#111827','stroke-width':2});add('rect',{x:60,y:-27,width:60,height:54,fill:'white',stroke:'#111827','stroke-width':2});line(12,15,48,-15);add('path',{d:'M43 -20 L48 -15 L41 -12',fill:'none',stroke:'#111827','stroke-width':2});line(72,-15,108,15);add('path',{d:'M103 10 L108 15 L111 8',fill:'none',stroke:'#111827','stroke-width':2});[0,30,60,90,120].slice(0,type==='valve52'?5:3).forEach((x,i)=>{let y=i%2?27:-27;add('line',{x1:x,y1:y,x2:x,y2:y+(i%2?18:-18),stroke:'#111827','stroke-width':2});add('circle',{cx:x,cy:y+(i%2?18:-18),r:3,fill:'white',stroke:'#111827'})});}
+ else if(type==='cylinder'||type==='single'){add('rect',{x:0,y:-22,width:120,height:44,fill:'white',stroke:'#111827','stroke-width':2});line(88,-22,88,22);line(88,0,145,0);add('path',{d:'M139 -6 L145 0 L139 6',fill:'none',stroke:'#111827','stroke-width':2});line(25,-22,25,22);if(type==='single')add('path',{d:'M35 -12 L50 0 L35 12 M50 -12 L65 0 L50 12',fill:'none',stroke:'#111827','stroke-width':1.5});[20,100].forEach(x=>add('line',{x1:x,y1:22,x2:x,y2:40,stroke:'#111827','stroke-width':2}));}
+ else if(type==='air'){add('rect',{x:0,y:-25,width:65,height:50,fill:'white',stroke:'#111827','stroke-width':2});add('path',{d:'M12 -12 L52 12 M12 12 L52 -12',stroke:'#111827','stroke-width':1.5});add('line',{x1:65,y1:0,x2:90,y2:0,stroke:'#111827','stroke-width':2});}
+ else if(type==='throttle'){add('circle',{cx:0,cy:0,r:22,fill:'white',stroke:'#111827','stroke-width':2});line(-15,15,15,-15);add('path',{d:'M9 -15 L15 -15 L15 -9',fill:'none',stroke:'#111827','stroke-width':2});line(-35,0,-22,0);line(22,0,35,0);}
+ else if(type==='check'){add('rect',{x:-25,y:-20,width:50,height:40,fill:'white',stroke:'#111827','stroke-width':2});add('path',{d:'M-12 -12 L12 0 L-12 12 Z',fill:'white',stroke:'#111827','stroke-width':2});line(-40,0,-25,0);line(25,0,40,0);}
+ else if(type==='manometer'){add('circle',{cx:0,cy:0,r:25,fill:'white',stroke:'#111827','stroke-width':2});line(0,0,13,-14);line(0,25,0,40);add('text',{x:0,y:7,'text-anchor':'middle'}).textContent='bar';}
+ else if(type==='silencer'){add('rect',{x:-35,y:-13,width:70,height:26,fill:'white',stroke:'#111827','stroke-width':2});for(let x=-25;x<=25;x+=12)line(x,-8,x,8);line(35,0,50,0);}
+ else {add('rect',{x:-30,y:-25,width:60,height:50,fill:'white',stroke:'#111827','stroke-width':2});add('path',{d:'M-20 0 L20 0 M0 -15 L0 15',stroke:'#111827','stroke-width':2});}
+ return g;
+}
+function ports(type){if(type==='valve52')return [[0,-45],[30,-45],[60,-45],[90,-45],[120,-45],[0,45],[30,45],[60,45],[90,45],[120,45]];if(type==='valve32')return [[0,-45],[30,-45],[60,-45],[0,45],[30,45],[60,45]];if(type==='cylinder'||type==='single')return [[20,40],[100,40]];return [[-40,0],[40,0]]}
+function addPart(type,x=300,y=200,label){let p={id:nextId++,type,x,y,label:label||defs.find(d=>d[0]===type)[1],rotation:0};parts.push(p);render();select(p);return p}
+function render(){canvas.innerHTML='';wires.forEach(w=>{let a=parts.find(p=>p.id===w.a),b=parts.find(p=>p.id===w.b);if(!a||!b)return;let pa=ports(a.type)[w.ap],pb=ports(b.type)[w.bp];let n=el('path',{d:`M ${a.x+pa[0]} ${a.y+pa[1]} L ${(a.x+pa[0]+b.x+pb[0])/2} ${a.y+pa[1]} L ${(a.x+pa[0]+b.x+pb[0])/2} ${b.y+pb[1]} L ${b.x+pb[0]} ${b.y+pb[1]}`,class:'wire'+(selected===w?' selected':'')});n.addEventListener('click',e=>{e.stopPropagation();select(w)});canvas.appendChild(n)});
+ parts.forEach(p=>{let g=el('g',{transform:`translate(${p.x} ${p.y}) rotate(${p.rotation})`,class:'symbol'+(selected===p?' selected':'')});let body=symbolMarkup(p.type);body.setAttribute('class','body');g.appendChild(body);let t=el('text',{x:60,y:65,'text-anchor':'middle'});t.textContent=p.label;g.appendChild(t);ports(p.type).forEach((pt,i)=>{let c=el('circle',{cx:pt[0],cy:pt[1],r:5,class:'port'});c.addEventListener('click',e=>{e.stopPropagation();if(mode==='connect')portClick(p,i);else select(p)});g.appendChild(c)});g.addEventListener('pointerdown',e=>{if(mode!=='select'||e.target.classList.contains('port'))return;select(p);drag={p,ox:e.clientX,oy:e.clientY,x:p.x,y:p.y};g.setPointerCapture?.(e.pointerId)});g.addEventListener('click',e=>{e.stopPropagation();select(p)});canvas.appendChild(g)});if(!parts.length)canvas.innerHTML='<text id="empty" x="40" y="55">Eleman eklemek için soldaki kütüphaneyi kullanın.</text>'}
+function select(o){selected=o;render();showProps();}function showProps(){if(!selected){props.innerHTML='<p>Bir eleman seçerek adını ve etiketini düzenleyebilirsin.</p>';return}if(selected.type){props.innerHTML=`<label>Etiket</label><input id="label" value="${selected.label.replaceAll('"','&quot;')}"><label>X konumu</label><input id="px" type="number" value="${selected.x}"><label>Y konumu</label><input id="py" type="number" value="${selected.y}"><label>Döndürme</label><select id="rot"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>`;document.querySelector('#rot').value=selected.rotation;['label','px','py','rot'].forEach(id=>document.querySelector('#'+id).addEventListener('change',()=>{selected.label=document.querySelector('#label').value;selected.x=+document.querySelector('#px').value;selected.y=+document.querySelector('#py').value;selected.rotation=+document.querySelector('#rot').value;render()}))}else props.innerHTML='<p>Bağlantı seçildi. Sil butonuyla kaldırabilirsin.</p>'}
+function portClick(p,i){if(!wireStart){wireStart={p,i};document.querySelector('#status').textContent='İkinci portu seç';return}if(wireStart.p.id!==p.id){wires.push({a:wireStart.p.id,ap:wireStart.i,b:p.id,bp:i});wireStart=null;document.querySelector('#status').textContent='Bağlantı eklendi';render()}else{wireStart=null;document.querySelector('#status').textContent='Mod: Bağlantı çiz'}}
+defs.forEach(([type,name])=>{let d=document.createElement('div');d.className='part';d.innerHTML=`<span>${name}</span>`;let s=el('svg',{viewBox:'-50 -50 200 110'});s.appendChild(symbolMarkup(type));d.prepend(s);d.addEventListener('click',()=>addPart(type,300+Math.random()*200,200+Math.random()*150));d.addEventListener('dragstart',e=>e.dataTransfer.setData('type',type));d.draggable=true;palette.appendChild(d)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;let r=canvas.getBoundingClientRect(),scaleX=1600/r.width,scaleY=1000/r.height;drag.p.x=Math.round((drag.x+(e.clientX-drag.ox)*scaleX)/25)*25;drag.p.y=Math.round((drag.y+(e.clientY-drag.oy)*scaleY)/25)*25;render()});window.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('click',()=>{if(mode==='select')select(null)});
+document.querySelector('#connect').onclick=()=>{mode='connect';wireStart=null;document.querySelector('#status').textContent='Mod: Bağlantı çiz';document.querySelector('#connect').classList.add('primary');document.querySelector('#select').classList.remove('primary')};
+document.querySelector('#select').onclick=()=>{mode='select';wireStart=null;document.querySelector('#status').textContent='Mod: Seç / Taşı';document.querySelector('#select').classList.add('primary');document.querySelector('#connect').classList.remove('primary')};
+document.querySelector('#del').onclick=()=>{if(!selected)return;if(selected.type){parts=parts.filter(p=>p!==selected);wires=wires.filter(w=>w.a!==selected.id&&w.b!==selected.id)}else wires=wires.filter(w=>w!==selected);selected=null;render();showProps()};
+document.querySelector('#clear').onclick=()=>{if(confirm('Tüm çizim silinsin mi?')){parts=[];wires=[];selected=null;render();showProps()}};
+document.querySelector('#undo').onclick=()=>{if(selected?.type){parts=parts.filter(p=>p!==selected);wires=wires.filter(w=>w.a!==selected.id&&w.b!==selected.id);selected=null;render();showProps()}else if(wires.length){wires.pop();render()}};
+document.querySelector('#save').onclick=()=>{let blob=new Blob([JSON.stringify({parts,wires},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pnömatik-sema.json';a.click();URL.revokeObjectURL(a.href)};
+document.querySelector('#load').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);parts=d.parts||[];wires=d.wires||[];nextId=Math.max(0,...parts.map(p=>p.id))+1;selected=null;render();showProps()}catch{alert('Dosya okunamadı')}};r.readAsText(f)};
+document.querySelector('#svg').onclick=()=>{let s=canvas.cloneNode(true);s.setAttribute('xmlns',NS);let b=new Blob([new XMLSerializer().serializeToString(s)],{type:'image/svg+xml'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pnömatik-sema.svg';a.click();URL.revokeObjectURL(a.href)};
+document.querySelector('#png').onclick=()=>{let s=canvas.cloneNode(true),data=new XMLSerializer().serializeToString(s),img=new Image(),url=URL.createObjectURL(new Blob([data],{type:'image/svg+xml'}));img.onload=()=>{let c=document.createElement('canvas');c.width=1600;c.height=1000;c.getContext('2d').drawImage(img,0,0);c.toBlob(b=>{let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pnömatik-sema.png';a.click()});URL.revokeObjectURL(url)};img.src=url};
+canvas.addEventListener('dragover',e=>e.preventDefault());canvas.addEventListener('drop',e=>{e.preventDefault();let type=e.dataTransfer.getData('type');if(!type)return;let r=canvas.getBoundingClientRect();addPart(type,Math.round((e.clientX-r.left)*1600/r.width/25)*25,Math.round((e.clientY-r.top)*1000/r.height/25)*25)});
+</script>
+</body></html>
