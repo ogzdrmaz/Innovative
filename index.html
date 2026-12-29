@@ -21,9 +21,9 @@ svg{display:block;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:
 .c.s .hit{stroke:var(--sel);stroke-dasharray:4}
 .c .p{fill:var(--paper)}.c .p.a{fill:var(--air)}.c .p.w{fill:var(--sel)}
 .t{fill:none;stroke:var(--ink);stroke-width:2}.t.a{stroke:var(--air);stroke-width:3.5}.t.s{stroke:var(--sel);stroke-dasharray:6}
-label,input{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--grid);border-radius:4px;padding:7px 10px;white-space:nowrap;cursor:pointer}input{min-width:0;flex:1;cursor:text}.f path{stroke:var(--ink);fill:none;opacity:.6}.f text{fill:var(--ink);font-size:14px}svg text{fill:var(--ink);font-size:11px}#msg{padding:4px 8px;font-size:13px;flex:none}
+label,input{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--grid);border-radius:4px;padding:7px 10px;white-space:nowrap;cursor:pointer}input{min-width:0;flex:1;cursor:text}.f path{stroke:var(--ink);fill:none;opacity:.6}.f text{fill:var(--ink);font-size:14px}svg text{fill:var(--ink);font-size:11px}select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--grid);border-radius:4px;padding:7px}.bar>*{flex-shrink:0}#bom{flex:none}#msg{padding:4px 8px;font-size:13px;flex:none}
 </style></head><body>
-<div class="bar" id="top"><button id="run">▶ Simülasyon</button><button id="rot">⟳ Döndür</button><button id="dup">Kopyala</button><button id="und">Geri al</button><button id="del">Sil</button><button id="pdf" class="on">PDF indir</button><button id="sv">Projeyi kaydet</button><label>Proje aç<input id="op" type="file" accept=".json" hidden></label><label>Logo ekle<input id="lg" type="file" accept="image/*" hidden></label><button id="ex">Örnek sayfa</button><button id="zo">−</button><button id="zi">+</button></div>
+<div class="bar" id="top"><button id="run">▶ Simülasyon</button><button id="rot">⟳ Döndür</button><button id="dup">Kopyala</button><button id="und">Geri al</button><button id="del">Sil</button><button id="pdf" class="on">PDF indir</button><button id="sv">Projeyi kaydet</button><label>Proje aç<input id="op" type="file" accept=".json" hidden></label><label>Logo ekle<input id="lg" type="file" accept="image/*" hidden></label><button id="ex">Örnek sayfa</button><select id="size"><option>A4</option><option>A3</option><option>A2</option><option>A1</option></select><select id="ori"><option value="l">Yatay</option><option value="p">Dikey</option></select><label><input id="bom" type="checkbox" checked> Malzeme listesi</label><button id="fit">Genişliğe sığdır</button><button id="zo">−</button><button id="zi">+</button></div>
 <div class="bar"><input id="firm" placeholder="Şirket adı"><input id="title" placeholder="Proje adı"><input id="pn" placeholder="Sayfa adı"></div>
 <div class="bar" id="pages"></div>
 <div class="bar" id="cats"></div><div class="bar" id="pal"></div>
@@ -109,33 +109,41 @@ function step(dt){
  M.c.forEach(c=>{const a=air.has(c.id+':A'),b=air.has(c.id+':B');c.on=air.has(c.id+':1');
   if(c.k=='mot'&&a)c.pos=(c.pos+dt*speed(c))%1;
   if(c.k=='cd'||c.k=='cs'){const v=c.k=='cs'?(a?1:-1):(a&&!b?1:b&&!a?-1:0);c.pos=Math.max(0,Math.min(1,c.pos+v*dt*speed(c)))}})}
-function body(ex){const W=1120,H=792;
- let h=R(10,10,W-20,H-20).replace('/>',' fill="none" stroke="#888"/>')+`<g class="f"><path d="M650 782V712H1110M650 747H1110M800 712V782M990 747V782"/>`+
- (X.logo?`<image href="${X.logo}" x="656" y="718" width="138" height="58"/>`:T(690,752,'Logo'))+T(810,734,esc(X.firm||'Şirket adı'))+T(810,769,esc(X.title||'Proje adı'))+T(1000,769,`Sayfa ${X.i+1} / ${X.pages.length}`)+T(1000,734,new Date().toLocaleDateString('tr-TR'))+T(20,772,esc(M.n))+'</g>';
+const MM={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]};
+function dim(p=M){const m=MM[p.size]||MM.A4,a=Math.round(m[0]*3.771),b=Math.round(m[1]*3.771);return p.o=='p'?[b,a]:[a,b]}
+function body(ex){const[W,H]=dim();
+ let h=`<g class="f"><path d="M10 10H${W-10}V${H-10}H10Z"/>`;
+ for(let x=1;x*140<W-60;x++)h+=`<path d="M${x*140} 10v12"/><text x="${x*140-74}" y="23">${x}</text>`;
+ for(let y=1;y*140<H-60;y++)h+=`<path d="M10 ${y*140}h12"/><text x="13" y="${y*140-66}">${'ABCDEFGHJKLMNPQRSTUV'[y-1]}</text>`;
+ h+=`<g transform="translate(${W-1120} ${H-792})"><path d="M650 782V712H1110M650 747H1110M800 712V782M990 747V782"/>`+
+ (X.logo?`<image href="${X.logo}" x="656" y="718" width="138" height="58"/>`:(ex?'':T(690,752,'Logo')))+T(810,734,esc(X.firm||(ex?'':'Şirket adı')))+T(810,769,esc(X.title||(ex?'':'Proje adı')))+T(1000,769,`Sayfa ${X.i+1} / ${X.pages.length}`)+T(1000,734,new Date().toLocaleDateString('tr-TR'))+T(660,706,esc(M.n))+'</g></g>';
  M.t.forEach((t,i)=>{const d=wire(t.a,t.b);h+=`<path class="t ${run&&air.has(t.a)?'a':''} ${!ex&&sel=='t'+i?'s':''}" d="${d}"/>`+(ex?'':`<path data-t="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`)});
  M.c.forEach(c=>{const d=D[c.k];h+=`<g class="c ${!ex&&sel==c.id?'s':''}" data-c="${c.id}" transform="translate(${c.x} ${c.y}) rotate(${c.r||0} ${d.w/2} ${d.h/2})"><rect class="hit" x="-4" y="-4" width="${d.w+8}" height="${d.h+8}"/>${d.d(c)}`;
   d.p.forEach(([n,x,y])=>{const k=c.id+':'+n;h+=`<circle class="p ${!ex&&pend==k?'w':run&&air.has(k)?'a':''}" cx="${x}" cy="${y}" r="4"/>`+(ex?'':`<circle class="hit" data-p="${k}" cx="${x}" cy="${y}" r="10"/>`)+`<text x="${x+6}" y="${y+(y?12:-3)}">${n}</text>`});h+='</g>'});
  return h}
-function draw(){S.setAttribute('width',1120*z);S.setAttribute('height',792*z);S.setAttribute('viewBox','0 0 1120 792');S.innerHTML=body()}
+function draw(){const[W,H]=dim();S.setAttribute('width',W*z);S.setAttribute('height',H*z);S.setAttribute('viewBox',`0 0 ${W} ${H}`);S.innerHTML=`<rect width="${W}" height="${H}" style="fill:var(--paper)"/>`+body()}
+function fit(){const w=$('wrap'),[W,H]=dim();z=Math.max(.15,Math.min(1.5,(w.clientWidth-20)/W));draw()}
+const cx=x=>Math.max(20,Math.min(dim()[0]-60,x)),cy=y=>Math.max(20,Math.min(dim()[1]-72,y));
+function sheet(){M.c.forEach(c=>{c.x=cx(c.x);c.y=cy(c.y)})}
 const css=`text{font:11px sans-serif;fill:#111}.f path{stroke:#888;fill:none}.f text{font-size:14px}.c *{stroke:#111;stroke-width:1.6;fill:none}.c text{stroke:none;fill:#111}.c .hit{stroke:none}.c .p{fill:#fff}.t{fill:none;stroke:#111;stroke-width:2}`;
 function tabs(){$('pages').innerHTML='';X.pages.forEach((p,i)=>btn('pages',p.n||i+1,()=>go(i),i==X.i));
  btn('pages','+ Sayfa',()=>{X.pages.push(blank('Sayfa '+(X.pages.length+1)));go(X.pages.length-1)});
  btn('pages','Sayfayı sil',()=>{if(X.pages.length<2)return msg('Son sayfa silinemez.');if(Date.now()-sure>3000){sure=Date.now();return msg('Silmek için tekrar bas.')}X.pages.splice(X.i,1);hist=[];go(0)})}
 function btn(box,t,f,on){const b=document.createElement('button');b.textContent=t;b.onclick=f;if(on)b.className='on';$(box).append(b)}
-function go(i){X.i=i;M=X.pages[i];$('pn').value=M.n;$('firm').value=X.firm;$('title').value=X.title;setRun(false);tabs();save()}
+function go(i){X.i=i;M=X.pages[i];$('size').value=M.size||'A4';$('ori').value=M.o||'l';$('pn').value=M.n;$('firm').value=X.firm;$('title').value=X.title;setRun(false);tabs();save();fit()}
 const G={'Besleme':['src','frl','reg','vana','tank','man','sus'],'Valfler':['b32','l32','f32','r32','pp32','b52','l52','y52','p52','sp52'],'Eyleyiciler':['cs','cd','mot'],'Mantık ve akış':['or','and','thr','chk']};
 function palette(){$('cats').innerHTML=$('pal').innerHTML='';Object.keys(G).forEach((n,i)=>btn('cats',n,()=>{cat=i;palette()},i==cat));
- Object.values(G)[cat].forEach(k=>btn('pal','+ '+D[k].t,()=>{if(run)return msg('Önce simülasyonu durdur.');snap();const w=$('wrap'),n=M.c.length%5*20,f=(v,m)=>Math.min(m,Math.round(v/10)*10);sel=add(k,f(w.scrollLeft/z+60+n,880),f(w.scrollTop/z+60+n,620)).id;save();draw()}))}
+ Object.values(G)[cat].forEach(k=>btn('pal','+ '+D[k].t,()=>{if(run)return msg('Önce simülasyonu durdur.');snap();const w=$('wrap'),n=M.c.length%5*20,f=v=>Math.round(v/10)*10;sel=add(k,cx(f(w.scrollLeft/z+60+n)),cy(f(w.scrollTop/z+60+n))).id;save();draw()}))}
 function reset(){M.c.forEach(c=>{c.st=0;c.pos=0;c.on=false});air=new Set()}
 function setRun(v){if(run||v)reset();run=v;sel=pend=null;$('run').classList.toggle('on',v);$('run').textContent=v?'■ Durdur':'▶ Simülasyon';msg(v?'Buton ve pedalı basılı tut; şalter, vana ve bobine dokun.':'Parça ekle, iki porta sırayla dokunup bağla.');draw()}
 const pos=e=>{const r=S.getBoundingClientRect();return[(e.clientX-r.left)/z,(e.clientY-r.top)/z]};
-S.onpointerdown=e=>{const p=e.target.dataset.p,g=e.target.closest('[data-c]'),t=e.target.dataset.t;
+S.onpointerdown=e=>{document.activeElement.blur();const p=e.target.dataset.p,g=e.target.closest('[data-c]'),t=e.target.dataset.t;
  if(run){if(!g)return;const c=get(g.dataset.c);if(['b32','f32','b52'].includes(c.k)){c.st=1;held=c}else if(['l32','l52','y52','vana'].includes(c.k))c.st^=1;return}
  if(p){if(pend&&pend!=p){snap();if(!M.t.some(w=>[w.a,w.b].includes(pend)&&[w.a,w.b].includes(p)))M.t.push({a:pend,b:p});pend=null;save()}else pend=pend?null:p;msg(pend?'Bağlanacak ikinci porta dokun.':'')}
  else if(g){const c=get(g.dataset.c),[x,y]=pos(e);sel=c.id;drag={c,dx:x-c.x,dy:y-c.y,moved:0};S.setPointerCapture(e.pointerId);msg(c.k=='r32'||c.k=='thr'?'Ayar için sürüklemeden tekrar dokun.':'Sürükle veya döndür.')}
  else{sel=t!=null?'t'+t:null;pend=null}
  draw()};
-S.onpointermove=e=>{if(!drag)return;const[x,y]=pos(e),f=(v,m)=>Math.max(20,Math.min(m,Math.round(v/10)*10)),nx=f(x-drag.dx,1060),ny=f(y-drag.dy,720),c=drag.c;if(nx!=c.x||ny!=c.y){if(!drag.moved)snap();c.x=nx;c.y=ny;drag.moved=1;draw()}};
+S.onpointermove=e=>{if(!drag)return;const[x,y]=pos(e),f=v=>Math.round(v/10)*10,nx=cx(f(x-drag.dx)),ny=cy(f(y-drag.dy)),c=drag.c;if(nx!=c.x||ny!=c.y){if(!drag.moved)snap();c.x=nx;c.y=ny;drag.moved=1;draw()}};
 const up=()=>{if(held){held.st=0;held=null}if(drag){const c=drag.c;if(!drag.moved&&last==c.id){
  if(c.k=='thr')c.cfg=c.cfg==100?50:c.cfg==50?20:100;
  if(c.k=='r32'){const l=M.c.filter(o=>o.n).map(o=>o.n).sort().flatMap(n=>[n+'0',n+'1']);if(l.length)c.cfg=l[(l.indexOf(c.cfg)+1)%l.length]}}
@@ -143,29 +151,41 @@ const up=()=>{if(held){held.st=0;held=null}if(drag){const c=drag.c;if(!drag.move
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 const edit=f=>()=>{const c=!run&&get(sel);if(!c)return msg('Önce bir parça seç.');snap();f(c);save();draw()};
 $('rot').onclick=edit(c=>c.r=((c.r||0)+90)%360);
-$('dup').onclick=edit(c=>{const n=add(c.k,Math.min(1060,c.x+30),Math.min(720,c.y+30));n.r=c.r;if(c.cfg)n.cfg=c.cfg;sel=n.id});
+$('dup').onclick=edit(c=>{const n=add(c.k,cx(c.x+30),cy(c.y+30));n.r=c.r;if(c.cfg)n.cfg=c.cfg;sel=n.id});
 $('del').onclick=()=>{if(run||sel==null)return msg('Önce parça veya hortum seç.');snap();if(String(sel)[0]=='t')M.t.splice(+sel.slice(1),1);else{M.c=M.c.filter(c=>c.id!=sel);M.t=M.t.filter(t=>own(t.a)!=sel&&own(t.b)!=sel)}sel=pend=null;save();draw()};
 $('und').onclick=()=>{const h=hist.pop();if(!h)return msg('Geri alınacak işlem yok.');X.pages[h[0]]=JSON.parse(h[1]);go(h[0])};
-addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;const k=e.key.toLowerCase();if(k=='r')$('rot').click();if(k=='delete'||k=='backspace')$('del').click();if((e.ctrlKey||e.metaKey)&&k=='z'){e.preventDefault();$('und').click()}});
+let clip=null;
+addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey,c=!run&&get(sel),a={arrowleft:[-10,0],arrowright:[10,0],arrowup:[0,-10],arrowdown:[0,10]}[k];
+ if(k=='delete'||k=='backspace')$('del').click();else if(mod&&k=='z')$('und').click();else if(mod&&k=='d')$('dup').click();
+ else if(mod&&k=='c'){if(c)clip={...c}}else if(mod&&k=='v'){if(clip&&!run){snap();const n=add(clip.k,cx(clip.x+30),cy(clip.y+30));n.r=clip.r;if(clip.cfg)n.cfg=clip.cfg;sel=n.id;save();draw()}}
+ else if(k=='r'&&!mod)$('rot').click();else if(k=='escape'){sel=pend=null;draw()}else if(a&&c){snap();c.x=cx(c.x+a[0]);c.y=cy(c.y+a[1]);save();draw()}else return;
+ e.preventDefault()});
+$('size').onchange=$('ori').onchange=()=>{snap();M.size=$('size').value;M.o=$('ori').value;sheet();save();fit()};
+$('fit').onclick=fit;
+$('wrap').addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();z=Math.max(.15,Math.min(3,z*(e.deltaY<0?1.1:.9)));draw()}},{passive:false});
+function list(){const n={};X.pages.forEach(p=>p.c.forEach(c=>n[c.k]=(n[c.k]||0)+1));return Object.entries(n)}
 $('run').onclick=()=>setRun(!run);
-$('zi').onclick=()=>{z=Math.min(2,z+.15);draw()};$('zo').onclick=()=>{z=Math.max(.3,z-.15);draw()};
+$('zi').onclick=()=>{z=Math.min(2,z+.15);draw()};$('zo').onclick=()=>{z=Math.max(.15,z-.15);draw()};
 $('firm').oninput=e=>{X.firm=e.target.value;save();draw()};$('title').oninput=e=>{X.title=e.target.value;save();draw()};$('pn').oninput=e=>{M.n=e.target.value;save();draw();tabs()};
 $('lg').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,400/Math.max(i.width,i.height)),v=document.createElement('canvas');v.width=i.width*k;v.height=i.height*k;v.getContext('2d').drawImage(i,0,0,v.width,v.height);X.logo=v.toDataURL();URL.revokeObjectURL(u);save();draw()};i.onerror=()=>msg('Logo okunamadı. PNG veya JPG seç.');i.src=u;e.target.value=''};
 async function give(name,blob){try{if(window.claude&&window.claude.use){const d=await window.claude.use('downloads');if(!d)return msg('Bu görünümde indirme kapalı. Dosya sürümünü tarayıcıda aç.');await d.save({filename:name,data:blob})}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}msg(name+' hazır.')}catch(e){msg('İndirme tamamlanmadı. Tekrar dene.')}}
 $('sv').onclick=()=>give('pnomatik-proje.json',new Blob([JSON.stringify(X)],{type:'application/json'}));
 $('op').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(!o.pages.every(p=>p.c.every(c=>D[c.k])))throw 0;if(o.logo&&!/^data:image\/png;base64,[\w+\/=]+$/.test(o.logo))o.logo='';o.pages.forEach(p=>p.c.forEach(c=>{c.id=+c.id;c.x=+c.x;c.y=+c.y;c.r=+c.r||0}));X=o;hist=[];go(0)}catch(x){msg('Proje dosyası açılamadı.')}e.target.value=''};
-$('pdf').onclick=async()=>{if(!window.jspdf)return msg('PDF için internet bağlantısı gerekiyor.');setRun(false);msg('PDF hazırlanıyor…');const keep=X.i,doc=new jspdf.jsPDF({orientation:'landscape',format:'a4'});
- try{for(let i=0;i<X.pages.length;i++){X.i=i;M=X.pages[i];reset();const img=new Image;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="2240" height="1584" viewBox="0 0 1120 792"><style>${css}</style>${body(true)}</svg>`);await img.decode();await new Promise(r=>setTimeout(r,150));const v=document.createElement('canvas');v.width=2240;v.height=1584;const g=v.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,2240,1584);g.drawImage(img,0,0);if(i)doc.addPage();doc.addImage(v.toDataURL('image/jpeg',.92),'JPEG',0,0,297,210)}
+async function shot(inner,W,H){const k=Math.min(2,Math.sqrt(12e6/(W*H))),img=new Image;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W*k}" height="${H*k}" viewBox="0 0 ${W} ${H}"><style>${css}</style>${inner}</svg>`);await img.decode();await new Promise(r=>setTimeout(r,150));const v=document.createElement('canvas');v.width=W*k;v.height=H*k;const g=v.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,v.width,v.height);g.drawImage(img,0,0,v.width,v.height);return v.toDataURL('image/jpeg',.92)}
+$('pdf').onclick=async()=>{if(!window.jspdf)return msg('PDF için internet bağlantısı gerekiyor.');setRun(false);msg('PDF hazırlanıyor…');const keep=X.i;let doc;
+ const page=async(inner,W,H,size,o)=>{const f=size.toLowerCase(),img=await shot(inner,W,H);if(doc)doc.addPage(f,o);else doc=new jspdf.jsPDF({format:f,orientation:o});doc.addImage(img,'JPEG',0,0,doc.internal.pageSize.getWidth(),doc.internal.pageSize.getHeight())};
+ try{for(let i=0;i<X.pages.length;i++){X.i=i;M=X.pages[i];reset();const[W,H]=dim();await page(body(true),W,H,M.size||'A4',M.o||'l')}
+ const l=list();if($('bom').checked&&l.length){const row=(y,a,b,c)=>`<text x="60" y="${y}">${a}</text><text x="130" y="${y}">${b}</text><text x="660" y="${y}">${c}</text><path d="M50 ${y+8}H742" stroke="#999"/>`;
+  await page(`<text x="60" y="60" style="font-size:20px">Malzeme listesi: ${esc(X.title||'Proje')}</text><text x="60" y="84">${esc(X.firm)}</text>`+row(120,'No','Ekipman','Adet')+l.map(([k,n],i)=>row(146+i*22,i+1,D[k].t,n)).join(''),792,1120,'A4','p')}
  X.i=keep;M=X.pages[keep];await give('pnomatik-sema.pdf',doc.output('blob'))}catch(e){X.i=keep;M=X.pages[keep];msg('PDF oluşturulamadı. Tekrar dene.')}draw()};
-function example(){M={c:[],t:[],id:1};
- const cy=add('cd',300,40),v=add('p52',260,200),s=add('l32',40,370),a0=add('r32',230,370),a1=add('r32',460,370),q=add('src',300,520);a0.cfg='A0';a1.cfg='A1';
- [[cy,'A',v,'4'],[cy,'B',v,'2'],[s,'2',a0,'1'],[a0,'2',v,'14'],[a1,'2',v,'12']].forEach(([x,m,y,n])=>M.t.push({a:x.id+':'+m,b:y.id+':'+n}));
- // tek portlu kaynak yerine her besleme için ayrı kaynak
- [[v,'1',360,310],[s,'1',95,490],[a1,'1',515,490]].forEach(([c,n,x,y],i)=>{const k=i?add('src',x,y):q;k.x=x;k.y=y;M.t.push({a:k.id+':1',b:c.id+':'+n})})}
+function example(){
+ const cy_=add('cd',300,60),v=add('p52',260,220),s=add('l32',60,390),a0=add('r32',270,390),a1=add('r32',500,390);a0.cfg=cy_.n+'0';a1.cfg=cy_.n+'1';
+ const src=(x,y)=>add('src',x,y),link=(a,m,b,n)=>M.t.push({a:a.id+':'+m,b:b.id+':'+n});
+ link(cy_,'A',v,'4');link(cy_,'B',v,'2');link(s,'2',a0,'1');link(a0,'2',v,'14');link(a1,'2',v,'12');
+ link(src(360,330),'1',v,'1');link(src(115,520),'1',s,'1');link(src(555,520),'1',a1,'1')}
 $('ex').onclick=()=>{X.pages.push(blank('Örnek'));X.i=X.pages.length-1;M=X.pages[X.i];example();go(X.i);msg('Simülasyonu başlat ve soldaki şaltere dokun.')};
 try{const o=localStorage.getItem('pnx'),old=localStorage.getItem('pn');if(o)X=JSON.parse(o);else if(old)X.pages=[{n:'Sayfa 1',...JSON.parse(old)}];M=X.pages[X.i]}catch(e){}
 if(X.pages.length==1&&!M.c.length)example();
-if(innerWidth<600)z=.5;
 palette();go(X.i);
 let pr=0;(function f(t){if(run){step(Math.min(.05,(t-pr)/1000));draw()}pr=t;requestAnimationFrame(f)})(0);
 </script></body></html>
