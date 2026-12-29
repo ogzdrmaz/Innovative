@@ -22,7 +22,7 @@ header{background:var(--nav);color:white;padding:13px 18px;display:flex;justify-
 </div>
 <div class="layout"><aside>
 <div class="panel"><h2>Devre simülasyonu</h2><div id="simstate" class="simstate">Durum: Hazır — simülasyon kapalı</div><p class="hint" id="siminfo">Devre elemanlarını bağlayın. Simülasyon, tanımlı kaynak-valf-silindir devrelerinde basit mantık ve hareket kontrolü sağlar; FluidSIM düzeyinde fiziksel çözüm değildir.</p></div>
-<h2>ISO 1219 sembol kütüphanesi</h2><p class="hint">Semboller standardın grafik kurallarına dayalı şematik çizimlerdir; üretici CAD sembol dosyası veya resmi uygunluk sertifikası değildir.</p><div id="lib" class="libgrid"></div>
+<h2>ISO 1219 sembol kütüphanesi</h2><p class="hint">Semboller standardın grafik kurallarına dayalı şematik çizimlerdir; üretici CAD sembol dosyası veya resmi uygunluk sertifikası değildir.</p><input id="symSearch" placeholder="Sembol ara… (örn. 5/3, çek valf, basınç)" style="width:100%;padding:8px;margin:4px 0 8px;border:1px solid var(--border);border-radius:5px"><div id="lib" class="libgrid"></div>
 <h3>Seçili eleman</h3><div id="editor"><p class="hint">Eleman seçin.</p></div>
 <h3>Simülasyon kumandaları</h3><div id="controls"><p class="hint">Simülasyon başlatıldığında uygun valfler için kumanda alanı görünür.</p></div>
 <h3>Uzman notları</h3><p class="hint">• Sürekli çizgi: çalışma hattı; kesik çizgi: pilot/kumanda hattı.<br>• Valf portları ISO numaralandırma mantığıyla gösterilir: 1(P), 2(A), 4(B), 3(R), 5(S).<br>• 3/2 valf için 1(P), 2(A), 3(R).<br>• Simülasyon yalnız desteklenen basit topolojileri kontrol eder; debi, basınç düşümü, kuvvet, hız, zamanlama ve üretici valf davranışı hesaplamaz.</p>
@@ -52,7 +52,53 @@ const defs=[
 {id:'sil',name:'Susturucu',ports:[[-35,0]],kind:'sil'},
 {id:'button',name:'Manuel buton kumanda',ports:[],kind:'button'},
 {id:'pilot',name:'Pnömatik pilot kumanda',ports:[],kind:'pilot'},
-{id:'spring',name:'Yay kumanda',ports:[],kind:'spring'}
+{id:'spring',name:'Yay kumanda',ports:[],kind:'spring'},
+{id:'v53closed',name:'5/3 kapalı merkez valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve53closed',act:'double'},
+{id:'v53exhaust',name:'5/3 egzoz merkez valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve53exhaust',act:'double'},
+{id:'v53pressure',name:'5/3 basınç merkez valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve53pressure',act:'double'},
+{id:'v32manual',name:'3/2 manuel buton valf',ports:[[0,-60],[30,-60],[60,-60],[0,60],[30,60],[60,60]],kind:'valve32',act:'button'},
+{id:'v32roller',name:'3/2 makaralı valf',ports:[[0,-60],[30,-60],[60,-60],[0,60],[30,60],[60,60]],kind:'valve32',act:'roller'},
+{id:'v32pilot',name:'3/2 pnömatik pilot valf',ports:[[0,-60],[30,-60],[60,-60],[0,60],[30,60],[60,60]],kind:'valve32',act:'pilot'},
+{id:'v52manual',name:'5/2 manuel kumandalı valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve',act:'button'},
+{id:'v52pilot',name:'5/2 pnömatik pilot valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve',act:'pilot'},
+{id:'v52sol',name:'5/2 elektrik solenoid valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve',act:'solenoid'},
+{id:'v52solspring',name:'5/2 solenoid-yay valf',ports:[[0,-60],[30,-60],[60,-60],[90,-60],[120,-60],[0,60],[30,60],[60,60],[90,60],[120,60]],kind:'valve',act:'solspring'},
+{id:'cyl2cush',name:'Çift etkili, ayarlanabilir yastıklamalı silindir',ports:[[25,35],[115,35]],kind:'cylcush'},
+{id:'cylrodless',name:'Milsiz silindir',ports:[[25,35],[115,35]],kind:'cylrodless'},
+{id:'motor',name:'Pnömatik motor',ports:[[-35,0],[35,0]],kind:'motor'},
+{id:'rotary',name:'Pnömatik döner aktüatör',ports:[[-35,0],[35,0]],kind:'rotary'},
+{id:'vacuum',name:'Vakum ejektörü',ports:[[-45,0],[45,0],[0,-35]],kind:'vacuum'},
+{id:'vaccup',name:'Vakum vantuzu',ports:[[0,30]],kind:'vacup'},
+{id:'quickex',name:'Hızlı egzoz valfi',ports:[[-35,0],[35,0],[0,35]],kind:'quickex'},
+{id:'throttlecheck',name:'Çek valfli kısma (tek yönlü)',ports:[[-40,0],[40,0]],kind:'throttlecheck'},
+{id:'pressureseq',name:'Basınç sıralama valfi',ports:[[-40,0],[40,0],[0,35]],kind:'pressureseq'},
+{id:'relief',name:'Basınç sınırlama / emniyet valfi',ports:[[-40,0],[40,0]],kind:'relief'},
+{id:'reducing',name:'Basınç düşürme valfi',ports:[[-40,0],[40,0]],kind:'reducing'},
+{id:'counterbalance',name:'Basınç tutma valfi',ports:[[-40,0],[40,0]],kind:'counterbalance'},
+{id:'flowdivider',name:'Debi bölücü / birleştirici',ports:[[-40,0],[40,0],[0,35]],kind:'flowdivider'},
+{id:'filterwater',name:'Filtre, kondens tahliyeli',ports:[[-40,0],[40,0]],kind:'filterwater'},
+{id:'drainmanual',name:'Manuel kondens tahliyesi',ports:[[0,-30]],kind:'drain'},
+{id:'drainauto',name:'Otomatik kondens tahliyesi',ports:[[0,-30]],kind:'drainauto'},
+{id:'softstart',name:'Yumuşak başlatma / tahliye valfi',ports:[[-45,0],[45,0]],kind:'softstart'},
+{id:'fittings',name:'Hat bağlantı noktası / T bağlantı',ports:[[-35,0],[35,0],[0,35]],kind:'fittings'},
+{id:'cross',name:'Hat kesişimi (bağlantısız)',ports:[[-35,0],[35,0],[0,-35],[0,35]],kind:'cross'},
+{id:'pressureport',name:'Basınç test noktası',ports:[[0,0]],kind:'pressureport'},
+{id:'flowmeter',name:'Debi göstergesi',ports:[[-35,0],[35,0]],kind:'flowmeter'},
+{id:'airreceiver',name:'Hava tankı / akümülatör',ports:[[0,-35],[0,35]],kind:'airreceiver'},
+{id:'compressor',name:'Kompresör',ports:[[0,-35]],kind:'compressor'},
+{id:'dryer',name:'Hava kurutucu',ports:[[-40,0],[40,0]],kind:'dryer'},
+{id:'lubfilter',name:'Filtre + yağlayıcı',ports:[[-45,0],[45,0]],kind:'lubfilter'},
+{id:'frlman',name:'FRL grubu, manometreli',ports:[[-55,0],[55,0]],kind:'frlman'},
+{id:'silence',name:'Egzoz susturucusu (port)',ports:[[0,0]],kind:'silence'},
+{id:'logicnot',name:'Mantık elemanı / NOT (inverting)',ports:[[-35,0],[35,0]],kind:'logicnot'},
+{id:'memory',name:'Hafıza valfi (bistabil)',ports:[[-35,0],[35,0]],kind:'memory'},
+{id:'pressure_switch',name:'Basınç şalteri (pnömatik)',ports:[[0,25]],kind:'pressureswitch'},
+{id:'electro',name:'Elektrik bobini kumanda işareti',ports:[],kind:'electro'},
+{id:'limitroller',name:'Mekanik sınır makaralı kumanda',ports:[],kind:'limitroller'},
+{id:'pedal',name:'Ayak pedalı kumanda',ports:[],kind:'pedal'},
+{id:'lever',name:'Kol kumanda',ports:[],kind:'lever'},
+{id:'detent',name:'Mandallı / kilitlemeli kumanda',ports:[],kind:'detent'},
+{id:'springreturn',name:'Yay geri dönüş işareti',ports:[],kind:'springreturn'}
 ];
 let parts=[],wires=[],texts=[],idn=1,selected=null,mode='select',pending=null,drag=null,sim=false,simTimer=null,valveState={},meta={project:'Pnömatik devre',title:'Pnömatik kontrol şeması',author:'',drawingNo:'PNE-001',revision:'A'};
 function el(tag,a={}){let n=document.createElementNS(NS,tag);Object.keys(a).forEach(k=>n.setAttribute(k,a[k]));return n}
@@ -79,6 +125,43 @@ case'sil':rect(b,-25,-12,50,24);for(let x=-18;x<20;x+=9)ln(g,x,-8,x,8);break;
 case'button':path(g,'M-15 20 L0 -20 L15 20');g.appendChild(el('text',{x:0,y:35,'text-anchor':'middle','font-size':12})).textContent='MAN';break;
 case'pilot':path(g,'M-15 20 L0 -20 L15 20');g.appendChild(el('text',{x:0,y:35,'text-anchor':'middle','font-size':12})).textContent='PILOT';break;
 case'spring':path(g,'M-20 0 l8 -10 l8 20 l8 -20 l8 20 l8 -10');break;
+case'valve53closed':case'valve53exhaust':case'valve53pressure':
+ for(let i=0;i<3;i++)rect(b,i*60,-30,60,60);
+ arrow(b,10,15,48,-15);arrow(b,72,-15,108,15);
+ if(d.kind==='valve53closed'){path(b,'M125 -15 L155 -15 M125 0 L155 0 M125 15 L155 15');}
+ if(d.kind==='valve53exhaust'){path(b,'M125 -15 L155 15 M125 15 L155 -15');}
+ if(d.kind==='valve53pressure'){path(b,'M130 15 L150 -15 M140 -20 L140 20');}
+ path(g,'M-18 -15 l-10 0 l10 -10 M-28 -15 l10 10');path(g,'M198 -15 l10 0 l-10 -10 M208 -15 l-10 10');break;
+case'cylcush':case'cylrodless':rect(b,0,-25,140,50);ln(b,105,-25,105,25);ln(b,105,0,165,0);ln(b,20,-25,20,25);path(b,'M8 -20 L18 -10 M8 20 L18 10 M122 -20 L112 -10 M122 20 L112 10');if(d.kind==='cylrodless')path(b,'M20 0 L105 0 M45 -30 L45 30');break;
+case'motor':case'rotary':g.appendChild(el('circle',{cx:0,cy:0,r:27,fill:'white',stroke:'#111','stroke-width':2}));path(g,'M-12 0 L12 0 M5 -8 L12 0 L5 8');if(d.kind==='rotary')g.appendChild(el('text',{x:0,y:42,'text-anchor':'middle','font-size':10})).textContent='ROT';break;
+case'vacuum':rect(b,-30,-25,60,50);path(b,'M-20 10 L0 -10 L20 10');g.appendChild(el('text',{x:0,y:5,'text-anchor':'middle','font-size':10})).textContent='V';break;
+case'vacup':path(g,'M-20 -15 L-20 10 Q0 30 20 10 L20 -15');break;
+case'quickex':g.appendChild(el('circle',{cx:0,cy:0,r:23,fill:'white',stroke:'#111','stroke-width':2}));path(g,'M-15 -15 L15 15 M-15 15 L15 -15');break;
+case'throttlecheck':rect(b,-25,-25,50,50);path(b,'M-18 18 L18 -18');path(b,'M-15 -15 L15 0 L-15 15 Z');break;
+case'pressureseq':case'relief':case'reducing':case'counterbalance':rect(b,-28,-25,56,50);path(b,'M-18 15 L18 -15');path(b,'M10 -15 L18 -15 L18 -7');path(g,'M-35 -18 l-8 0 l8 -8 M-43 -18 l8 8');if(d.kind==='relief')path(b,'M-15 -15 L15 15');break;
+case'flowdivider':rect(b,-28,-22,56,44);path(b,'M-18 0 L0 -12 L18 0 L0 12 Z');break;
+case'filterwater':rect(b,-25,-25,50,50);path(b,'M-15 -15 L15 15 M-15 15 L15 -15');path(g,'M0 25 L0 38');break;
+case'drain':case'drainauto':g.appendChild(el('circle',{cx:0,cy:0,r:20,fill:'white',stroke:'#111','stroke-width':2}));path(g,d.kind==='drain'?'M-12 0 L12 0 M0 -12 L0 12':'M-12 -10 L12 10 M-12 10 L12 -10');break;
+case'softstart':rect(b,-30,-25,60,50);path(b,'M-20 15 L20 -15');path(g,'M-45 -18 l-8 0 l8 -8');break;
+case'fittings':path(g,'M-30 0 L30 0 M0 -30 L0 30');g.appendChild(el('circle',{cx:0,cy:0,r:5,fill:'#111'}));break;
+case'cross':path(g,'M-30 0 L30 0 M0 -30 L0 30');g.appendChild(el('circle',{cx:0,cy:0,r:8,fill:'white',stroke:'#111','stroke-width':2}));break;
+case'pressureport':g.appendChild(el('circle',{cx:0,cy:0,r:12,fill:'white',stroke:'#111','stroke-width':2}));g.appendChild(el('text',{x:0,y:5,'text-anchor':'middle','font-size':12})).textContent='M';break;
+case'flowmeter':rect(b,-25,-20,50,40);g.appendChild(el('text',{x:0,y:5,'text-anchor':'middle','font-size':12})).textContent='Q';break;
+case'airreceiver':g.appendChild(el('rect',{x:-30,y:-40,width:60,height:80,rx:18,fill:'white',stroke:'#111','stroke-width':2}));path(g,'M-15 -20 L15 20 M-15 20 L15 -20');break;
+case'compressor':g.appendChild(el('circle',{cx:0,cy:0,r:25,fill:'white',stroke:'#111','stroke-width':2}));path(g,'M-12 12 L12 -12 M4 -12 L12 -12 L12 -4');break;
+case'dryer':rect(b,-30,-25,60,50);path(b,'M0 -18 C-18 0 -8 18 0 18 C8 18 18 0 0 -18');break;
+case'lubfilter':rect(b,-35,-25,70,50);path(b,'M-25 -15 L-5 15 M-25 15 L-5 -15');path(b,'M5 15 L25 -15');break;
+case'frlman':rect(b,-40,-25,80,50);path(b,'M-30 -15 L-10 15 M-30 15 L-10 -15 M0 15 L20 -15');g.appendChild(el('circle',{cx:28,cy:-32,r:12,fill:'white',stroke:'#111','stroke-width':2}));break;
+case'silence':rect(b,-22,-12,44,24);for(let x=-15;x<18;x+=8)ln(g,x,-7,x,7);break;
+case'logicnot':rect(b,-25,-25,50,50);path(b,'M-15 -15 L15 15 M-15 15 L15 -15');break;
+case'memory':rect(b,-25,-25,50,50);path(b,'M-15 0 L15 0 M8 -8 L15 0 L8 8');break;
+case'pressureswitch':g.appendChild(el('circle',{cx:0,cy:0,r:22,fill:'white',stroke:'#111','stroke-width':2}));g.appendChild(el('text',{x:0,y:5,'text-anchor':'middle','font-size':10})).textContent='P>';break;
+case'electro':rect(b,-15,-15,30,30);g.appendChild(el('text',{x:0,y:5,'text-anchor':'middle','font-size':12})).textContent='Y';break;
+case'limitroller':path(g,'M-15 20 L0 -20 L15 20');g.appendChild(el('circle',{cx:0,cy:-25,r:7,fill:'white',stroke:'#111','stroke-width':2}));break;
+case'pedal':path(g,'M-20 20 L20 20 L10 -10 L-10 -10 Z');break;
+case'lever':path(g,'M-15 20 L15 -20');g.appendChild(el('circle',{cx:15,cy:-20,r:5,fill:'white',stroke:'#111','stroke-width':2}));break;
+case'detent':path(g,'M-20 0 L20 0 M-10 -10 L-10 10 M10 -10 L10 10');break;
+case'springreturn':path(g,'M-20 0 l8 -10 l8 20 l8 -20 l8 20 l8 -10');break;
 }
 }
 function add(t,x=350,y=250){let p={id:idn++,type:t,x,y,label:defs.find(d=>d.id===t).name,tag:'',rot:0,actuated:false};parts.push(p);selected=p;render();edit()}
